@@ -1,0 +1,523 @@
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Crear proyecto Android
+        run: |
+          set -e
+          mkdir -p .
+          cat > settings.gradle.kts << 'EOF_0'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "StyleLauncher"
+          include(":app")
+          EOF_0
+          mkdir -p .
+          cat > build.gradle.kts << 'EOF_1'
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "2.0.20" apply false
+              id("org.jetbrains.kotlin.plugin.compose") version "2.0.20" apply false
+          }
+          EOF_1
+          mkdir -p .
+          cat > gradle.properties << 'EOF_2'
+          org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF_2
+          mkdir -p app
+          cat > app/build.gradle.kts << 'EOF_3'
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+              id("org.jetbrains.kotlin.plugin.compose")
+          }
+
+          android {
+              namespace = "com.example.stylelauncher"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.example.stylelauncher"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+
+              buildTypes {
+                  release { isMinifyEnabled = false }
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions { jvmTarget = "17" }
+              buildFeatures { compose = true }
+          }
+
+          dependencies {
+              implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.activity:activity-compose:1.9.2")
+              implementation("androidx.compose.ui:ui")
+              implementation("androidx.compose.foundation:foundation")
+              implementation("androidx.compose.material3:material3")
+          }
+          EOF_3
+          mkdir -p app/src/main
+          cat > app/src/main/AndroidManifest.xml << 'EOF_4'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <!-- Necesario en Android 11+ para listar las apps instaladas -->
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="StyleLauncher"
+                  android:theme="@style/Theme.StyleLauncher">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTask"
+                      android:stateNotNeeded="true"
+                      android:resizeableActivity="false">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.HOME" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF_4
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/themes.xml << 'EOF_5'
+          <resources>
+              <!-- Muestra el fondo de pantalla del sistema detrás del launcher -->
+              <style name="Theme.StyleLauncher" parent="android:Theme.Material.NoActionBar">
+                  <item name="android:windowShowWallpaper">true</item>
+                  <item name="android:windowBackground">@android:color/transparent</item>
+                  <item name="android:statusBarColor">@android:color/transparent</item>
+                  <item name="android:navigationBarColor">@android:color/transparent</item>
+              </style>
+          </resources>
+          EOF_5
+          mkdir -p app/src/main/res/drawable
+          cat > app/src/main/res/drawable/ic_launcher.xml << 'EOF_6'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#3A58D6" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M30,30h20v20h-20z M58,30h20v20h-20z M30,58h20v20h-20z M58,58h20v20h-20z" />
+          </vector>
+          EOF_6
+          mkdir -p app/src/main/java/com/example/stylelauncher
+          cat > app/src/main/java/com/example/stylelauncher/MainActivity.kt << 'EOF_7'
+          package com.example.stylelauncher
+
+          import android.os.Bundle
+          import androidx.activity.ComponentActivity
+          import androidx.activity.compose.setContent
+          import androidx.activity.enableEdgeToEdge
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.platform.LocalContext
+          import kotlinx.coroutines.Dispatchers
+          import kotlinx.coroutines.withContext
+
+          class MainActivity : ComponentActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  enableEdgeToEdge()
+                  setContent { LauncherRoot() }
+              }
+          }
+
+          @Composable
+          fun LauncherRoot() {
+              val ctx = LocalContext.current
+              var style by remember { mutableStateOf(StylePrefs.load(ctx)) }
+              var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
+
+              LaunchedEffect(Unit) {
+                  apps = withContext(Dispatchers.Default) { AppRepository.load(ctx) }
+              }
+
+              HomeScreen(
+                  style = style,
+                  apps = apps,
+                  onStyleChange = {
+                      style = it
+                      StylePrefs.save(ctx, it)
+                  }
+              )
+          }
+          EOF_7
+          mkdir -p app/src/main/java/com/example/stylelauncher
+          cat > app/src/main/java/com/example/stylelauncher/HomeScreen.kt << 'EOF_8'
+          package com.example.stylelauncher
+
+          import androidx.activity.compose.BackHandler
+          import androidx.compose.animation.AnimatedVisibility
+          import androidx.compose.animation.slideInVertically
+          import androidx.compose.animation.slideOutVertically
+          import androidx.compose.foundation.ExperimentalFoundationApi
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.background
+          import androidx.compose.foundation.clickable
+          import androidx.compose.foundation.combinedClickable
+          import androidx.compose.foundation.gestures.detectVerticalDragGestures
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.lazy.grid.GridCells
+          import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+          import androidx.compose.foundation.lazy.grid.items
+          import androidx.compose.foundation.pager.HorizontalPager
+          import androidx.compose.foundation.pager.rememberPagerState
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.foundation.shape.RoundedCornerShape
+          import androidx.compose.foundation.text.BasicTextField
+          import androidx.compose.material3.AlertDialog
+          import androidx.compose.material3.RadioButton
+          import androidx.compose.material3.Text
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.Color
+          import androidx.compose.ui.graphics.SolidColor
+          import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.input.pointer.pointerInput
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.text.TextStyle
+          import androidx.compose.ui.text.font.FontWeight
+          import androidx.compose.ui.text.style.TextAlign
+          import androidx.compose.ui.text.style.TextOverflow
+          import androidx.compose.ui.unit.Dp
+          import androidx.compose.ui.unit.dp
+          import androidx.compose.ui.unit.sp
+          import androidx.core.graphics.drawable.toBitmap
+          import kotlinx.coroutines.delay
+          import java.time.LocalDateTime
+          import java.time.format.DateTimeFormatter
+
+          @OptIn(ExperimentalFoundationApi::class)
+          @Composable
+          fun HomeScreen(
+              style: LauncherStyle,
+              apps: List<AppEntry>,
+              onStyleChange: (LauncherStyle) -> Unit
+          ) {
+              var showPicker by remember { mutableStateOf(false) }
+              var showDrawer by remember { mutableStateOf(false) }
+
+              // Un launcher no debe cerrarse con "atrás"
+              BackHandler { showDrawer = false; showPicker = false }
+
+              val dock = apps.take(4)       // TODO: dock personalizable
+              val rest = apps.drop(4)
+
+              Box(
+                  Modifier
+                      .fillMaxSize()
+                      .background(Color.Black.copy(alpha = 0.15f))
+                      .combinedClickable(onClick = {}, onLongClick = { showPicker = true })
+                      .pointerInput(style) {
+                          var total = 0f
+                          detectVerticalDragGestures(
+                              onDragStart = { total = 0f },
+                              onDragEnd = {
+                                  if (style == LauncherStyle.VIVO && total < -120f) showDrawer = true
+                              }
+                          ) { _, dy -> total += dy }
+                      }
+                      .systemBarsPadding()
+              ) {
+                  when (style) {
+                      LauncherStyle.IPHONE -> IphoneHome(rest, dock)
+                      LauncherStyle.VIVO -> VivoHome(dock)
+                  }
+
+                  AnimatedVisibility(
+                      visible = showDrawer,
+                      enter = slideInVertically { it },
+                      exit = slideOutVertically { it }
+                  ) {
+                      Drawer(apps)
+                  }
+              }
+
+              if (showPicker) {
+                  AlertDialog(
+                      onDismissRequest = { showPicker = false },
+                      confirmButton = {},
+                      title = { Text("Estilo del launcher") },
+                      text = {
+                          Column {
+                              LauncherStyle.values().forEach { s ->
+                                  Row(
+                                      Modifier
+                                          .fillMaxWidth()
+                                          .clickable { onStyleChange(s); showPicker = false }
+                                          .padding(12.dp),
+                                      verticalAlignment = Alignment.CenterVertically
+                                  ) {
+                                      RadioButton(selected = s == style, onClick = null)
+                                      Spacer(Modifier.width(8.dp))
+                                      Text(s.label)
+                                  }
+                              }
+                          }
+                      }
+                  )
+              }
+          }
+
+          /* ---------- Estilo iPhone: todas las apps en páginas + dock translúcido ---------- */
+
+          @OptIn(ExperimentalFoundationApi::class)
+          @Composable
+          private fun IphoneHome(pageApps: List<AppEntry>, dock: List<AppEntry>) {
+              val pages = pageApps.chunked(24).ifEmpty { listOf(emptyList()) }
+              val pager = rememberPagerState(pageCount = { pages.size })
+
+              Column(Modifier.fillMaxSize()) {
+                  HorizontalPager(pager, Modifier.weight(1f)) { page ->
+                      LazyVerticalGrid(
+                          columns = GridCells.Fixed(4),
+                          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
+                          verticalArrangement = Arrangement.spacedBy(18.dp),
+                          userScrollEnabled = false
+                      ) {
+                          items(pages[page], key = { it.packageName }) { AppIcon(it, 60.dp, 14.dp) }
+                      }
+                  }
+                  PageDots(pages.size, pager.currentPage)
+                  DockBar(dock, 60.dp, 14.dp, translucent = true)
+              }
+          }
+
+          @Composable
+          private fun PageDots(count: Int, current: Int) {
+              if (count <= 1) return
+              Row(
+                  Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                  horizontalArrangement = Arrangement.Center
+              ) {
+                  repeat(count) { i ->
+                      Box(
+                          Modifier
+                              .padding(horizontal = 4.dp)
+                              .size(7.dp)
+                              .clip(CircleShape)
+                              .background(Color.White.copy(alpha = if (i == current) 1f else 0.4f))
+                      )
+                  }
+              }
+          }
+
+          /* ---------- Estilo vivo: reloj grande + dock + cajón de apps (deslizar arriba) ---------- */
+
+          @Composable
+          private fun VivoHome(dock: List<AppEntry>) {
+              var now by remember { mutableStateOf(LocalDateTime.now()) }
+              LaunchedEffect(Unit) {
+                  while (true) { now = LocalDateTime.now(); delay(15_000) }
+              }
+
+              Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                  Spacer(Modifier.height(72.dp))
+                  Text(
+                      now.format(DateTimeFormatter.ofPattern("HH:mm")),
+                      color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Light
+                  )
+                  Text(
+                      now.format(DateTimeFormatter.ofPattern("EEEE, d MMM")),
+                      color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp
+                  )
+                  Spacer(Modifier.weight(1f))
+                  Text("Desliza hacia arriba", color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
+                  Spacer(Modifier.height(12.dp))
+                  DockBar(dock, 56.dp, 18.dp, translucent = false)
+              }
+          }
+
+          @Composable
+          private fun Drawer(apps: List<AppEntry>) {
+              var query by remember { mutableStateOf("") }
+              val filtered = remember(query, apps) {
+                  apps.filter { it.label.contains(query, ignoreCase = true) }
+              }
+
+              Column(
+                  Modifier
+                      .fillMaxSize()
+                      .background(Color.Black.copy(alpha = 0.88f))
+                      .padding(16.dp)
+              ) {
+                  Box(
+                      Modifier
+                          .fillMaxWidth()
+                          .clip(RoundedCornerShape(24.dp))
+                          .background(Color.White.copy(alpha = 0.15f))
+                          .padding(horizontal = 16.dp, vertical = 12.dp)
+                  ) {
+                      if (query.isEmpty()) Text("Buscar apps", color = Color.White.copy(alpha = 0.6f))
+                      BasicTextField(
+                          value = query,
+                          onValueChange = { query = it },
+                          singleLine = true,
+                          textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                          cursorBrush = SolidColor(Color.White),
+                          modifier = Modifier.fillMaxWidth()
+                      )
+                  }
+                  Spacer(Modifier.height(16.dp))
+                  LazyVerticalGrid(
+                      columns = GridCells.Fixed(4),
+                      verticalArrangement = Arrangement.spacedBy(18.dp)
+                  ) {
+                      items(filtered, key = { it.packageName }) { AppIcon(it, 52.dp, 16.dp) }
+                  }
+              }
+          }
+
+          /* ---------- Componentes compartidos ---------- */
+
+          @Composable
+          private fun DockBar(dock: List<AppEntry>, size: Dp, corner: Dp, translucent: Boolean) {
+              val bg = if (translucent) Color.White.copy(alpha = 0.25f) else Color.Transparent
+              Row(
+                  Modifier
+                      .fillMaxWidth()
+                      .padding(12.dp)
+                      .clip(RoundedCornerShape(32.dp))
+                      .background(bg)
+                      .padding(12.dp),
+                  horizontalArrangement = Arrangement.SpaceEvenly
+              ) {
+                  dock.forEach { AppIcon(it, size, corner, showLabel = false) }
+              }
+          }
+
+          @Composable
+          fun AppIcon(app: AppEntry, size: Dp, corner: Dp, showLabel: Boolean = true) {
+              val ctx = LocalContext.current
+              val bmp = remember(app.packageName) { app.icon.toBitmap(160, 160).asImageBitmap() }
+
+              Column(
+                  Modifier.clickable { AppRepository.launch(ctx, app.packageName) },
+                  horizontalAlignment = Alignment.CenterHorizontally
+              ) {
+                  Image(bmp, app.label, Modifier.size(size).clip(RoundedCornerShape(corner)))
+                  if (showLabel) {
+                      Text(
+                          app.label,
+                          color = Color.White,
+                          fontSize = 11.sp,
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                          textAlign = TextAlign.Center,
+                          modifier = Modifier.padding(top = 4.dp).width(size + 8.dp)
+                      )
+                  }
+              }
+          }
+          EOF_8
+          mkdir -p app/src/main/java/com/example/stylelauncher
+          cat > app/src/main/java/com/example/stylelauncher/AppRepository.kt << 'EOF_9'
+          package com.example.stylelauncher
+
+          import android.content.Context
+          import android.content.Intent
+          import android.graphics.drawable.Drawable
+
+          data class AppEntry(val label: String, val packageName: String, val icon: Drawable)
+
+          object AppRepository {
+              fun load(ctx: Context): List<AppEntry> {
+                  val pm = ctx.packageManager
+                  val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                  return pm.queryIntentActivities(intent, 0)
+                      .filter { it.activityInfo.packageName != ctx.packageName }
+                      .map { AppEntry(it.loadLabel(pm).toString(), it.activityInfo.packageName, it.loadIcon(pm)) }
+                      .distinctBy { it.packageName }
+                      .sortedBy { it.label.lowercase() }
+              }
+
+              fun launch(ctx: Context, pkg: String) {
+                  ctx.packageManager.getLaunchIntentForPackage(pkg)?.let {
+                      it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      ctx.startActivity(it)
+                  }
+              }
+          }
+          EOF_9
+          mkdir -p app/src/main/java/com/example/stylelauncher
+          cat > app/src/main/java/com/example/stylelauncher/LauncherStyle.kt << 'EOF_10'
+          package com.example.stylelauncher
+
+          import android.content.Context
+
+          enum class LauncherStyle(val label: String) {
+              IPHONE("iPhone"),
+              VIVO("vivo")
+          }
+
+          object StylePrefs {
+              private const val FILE = "launcher_prefs"
+              private const val KEY = "style"
+
+              fun load(ctx: Context): LauncherStyle {
+                  val name = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString(KEY, null)
+                  return LauncherStyle.values().firstOrNull { it.name == name } ?: LauncherStyle.IPHONE
+              }
+
+              fun save(ctx: Context, style: LauncherStyle) {
+                  ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+                      .edit().putString(KEY, style.name).apply()
+              }
+          }
+          EOF_10
+      - name: Compilar APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: StyleLauncher-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
